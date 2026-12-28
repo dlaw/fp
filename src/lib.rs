@@ -50,7 +50,7 @@
 //!
 //! ## Fixed-point types
 //!
-//! The structs `Ixx<const BITS: u32, const SHIFT: i32, const FULL: bool = true>`
+//! The structs `Ixx<const BITS: u32, const SHIFT: i32, const FULL: bool = false>`
 //! and `Uxx<const BITS: u32, const SHIFT: i32>` (`I8`/`U8` through `I128`/`U128`,
 //! plus `Isize`/`Usize`) implement the [`Num`] trait for each integer width.
 //! These are `#[repr(transparent)]` structs, each containing the corresponding
@@ -82,12 +82,15 @@
 //!
 //! ## Float to fixed-point
 //!
+//! - **Macro**: [`fp!`] converts a compile-time `f64` expression into any
+//!   fixed-point struct and fails to compile if the value is out of range or
+//!   `NaN`.
 //! - **Traits**: [`TryFrom<f32>`] and [`TryFrom<f64>`] on all fixed-point
 //!   structs (does not require `typenum`). Fallible (`Err(RangeError)` if out
 //!   of range, including `±inf`, or `NaN`); may lose precision (truncates
 //!   toward zero to the target type's LSB).
 //! - **[`Num`] methods**:
-//!   - [`Num::from_f32`] / [`Num::from_f64`]: same behavior as `TryFrom` —
+//!   - [`Num::try_from_f32`] / [`Num::try_from_f64`]: same behavior as `TryFrom` —
 //!     fallible (`Err(RangeError)` on out-of-range or `NaN`), may lose
 //!     precision.
 //!   - [`Num::from_f32_unchecked`] / [`Num::from_f64_unchecked`]: `unsafe`,
@@ -151,27 +154,27 @@
 //!
 //! All arithmetic operations are available as methods on [`Num`] (with explicit
 //! output types checked at compile time) and, with the `typenum` feature, as
-//! standard Rust operators that infer the tightest output type and promote
+//! standard Rust operators that infer the tightest output type, promote
 //! cross-width fixed-size operands (`I8`..`I128`, `U8`..`U128`) to the wider
-//! storage type.
+//! storage type, and accept built-in integer operands on either side (treated as
+//! full-width with `SHIFT = 0`).
 //!
 //! ## Addition
 //!
-//! Available via [`Num::add`] (for any combination of storage widths and
-//! signedness) and `+` (with `typenum`, same signedness). Both operands must
-//! have the same `SHIFT`; the output has the same `SHIFT` and
-//! `BITS = max(B0, B1) + 1` (with an unsigned operand contributing `B + 1`
-//! effective bits when the output is signed). For signed addition of two signed
-//! operands, `FULL = (B0 == B1) && F0 && F1`, since only two equal-width
-//! `FULL = true` operands can reach `-2^max(B0, B1)`.
+//! Available via [`Num::add`] and `+` (with `typenum`), for any combination of
+//! signedness. Both operands must have the same `SHIFT`; the output has the
+//! same `SHIFT` and `BITS = max(B0, B1) + 1` (with an unsigned operand
+//! contributing `B + 1` effective bits when the output is signed). For signed
+//! addition of two signed operands, `FULL = (B0 == B1) && F0 && F1`, since only
+//! two equal-width `FULL = true` operands can reach `-2^max(B0, B1)`.
 //!
 //! ## Subtraction
 //!
-//! Available via [`Num::sub`] (for any combination of storage widths and
-//! signedness) and `-` (with `typenum`, same signedness). Both operands must
-//! have the same `SHIFT`. The output is always signed with the same `SHIFT`,
-//! `FULL = false`, and `BITS = max(B0, B1) + 1` (for mixed signed/unsigned
-//! operands, the unsigned operand contributes `B + 1` effective bits).
+//! Available via [`Num::sub`] and `-` (with `typenum`), for any combination of
+//! signedness. Both operands must have the same `SHIFT`. The output is always
+//! signed with the same `SHIFT`, `FULL = false`, and `BITS = max(B0, B1) + 1`
+//! (for mixed signed/unsigned operands, the unsigned operand contributes
+//! `B + 1` effective bits).
 //!
 //! ## Unary negation
 //!
@@ -250,6 +253,9 @@ impl core::error::Error for RangeError {}
 mod num;
 pub use num::Num;
 
+// Compile-time bit/shift layout calculations for Num
+mod layout;
+
 // Functions used for exact floating-point conversions
 mod float;
 
@@ -266,3 +272,55 @@ mod raw;
 pub mod typenum;
 #[cfg(feature = "typenum")]
 pub use typenum::Shift;
+
+/// Converts a compile-time `f64` expression into a fixed-point value, failing
+/// to compile if the value is out of range or `NaN`.
+///
+/// Accepts either an explicit type (including type aliases) or a bare
+/// fixed-point type whose const generic parameters are inferred from context:
+///
+/// ```
+/// use fp::*;
+///
+/// let a = fp!(I32<16, 8>, 3.5);
+/// let b: U16<12, 4> = fp!(U16, 1.25);
+/// const C: I8<8, 4, false> = fp!(I8<8, 4, false>, -2.5);
+/// assert_eq!(a.raw(), 896);
+/// assert_eq!(b.raw(), 20);
+/// assert_eq!(C.raw(), -40);
+/// ```
+///
+/// Out-of-range values fail at compile time even in runtime expressions:
+///
+/// ```compile_fail
+/// use fp::*;
+/// let _ = fp!(I8<8, 4>, 10.0);
+/// ```
+#[macro_export]
+macro_rules! fp {
+    ($($T:ident)::+, $val:expr $(,)?) => {
+        $crate::fp!(@unwrap $($T)::+::try_from_f64($val))
+    };
+    (::$($T:ident)::+, $val:expr $(,)?) => {
+        $crate::fp!(@unwrap ::$($T)::+::try_from_f64($val))
+    };
+    ($T:ty, $val:expr $(,)?) => {
+        $crate::fp!(@unwrap <$T>::try_from_f64($val))
+    };
+    (@unwrap $res:expr) => {
+        const {
+            match $res {
+                ::core::result::Result::Ok(v) => v,
+                ::core::result::Result::Err($crate::RangeError::TooSmall) => {
+                    ::core::panic!("value is too negative for the target fixed-point type")
+                }
+                ::core::result::Result::Err($crate::RangeError::TooLarge) => {
+                    ::core::panic!("value is too large for the target fixed-point type")
+                }
+                ::core::result::Result::Err($crate::RangeError::NotANumber) => {
+                    ::core::panic!("cannot convert NaN to fixed-point")
+                }
+            }
+        }
+    };
+}

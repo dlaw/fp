@@ -152,7 +152,7 @@ pub(crate) unsafe fn from_float_unchecked<N: Num, F: Float>(val: F) -> N {
     unsafe { N::new_unchecked(F::to_raw_unchecked::<N::Raw>(val / F::lsb(N::SHIFT))) }
 }
 
-pub(crate) fn from_float<N: Num, F: Float>(val: F) -> Result<N, RangeError> {
+pub(crate) fn try_from_float<N: Num, F: Float>(val: F) -> Result<N, RangeError> {
     let exact_bounds = N::BITS <= F::MANTISSA_DIGITS + N::SIGNED as u32;
 
     let min = as_float(N::MIN);

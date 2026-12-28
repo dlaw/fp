@@ -27,9 +27,9 @@ where
 #[test]
 fn add_sub_limits() {
     use fp::*;
-    validate::<I8<7, -3>, I8<8, -3>, I8<8, -3, false>>();
+    validate::<I8<7, -3, true>, I8<8, -3, true>, I8<8, -3, false>>();
     validate::<I8<7, -3, false>, I8<8, -3, false>, I8<8, -3, false>>();
-    validate::<I32<4, 0>, I32<5, 0>, I32<5, 0, false>>();
+    validate::<I32<4, 0, true>, I32<5, 0, true>, I32<5, 0, false>>();
     validate::<U8<7, -3>, U8<8, -3>, I8<8, -3, false>>();
     validate::<Usize<12, 0>, Usize<13, 0>, Isize<13, 0, false>>();
     validate::<U128<127, 41>, U128<128, 41>, I128<128, 41, false>>();
@@ -49,10 +49,10 @@ fn add_sub_limits() {
     // Mixed raw widths and mixed signedness
     assert_eq!(U8::<8, 0>::MAX.add::<U8<8, 0>, U16<9, 0>>(U8::MAX).raw(), 510);
     assert_eq!(U8::<4, 0>::MAX.add::<U8<4, 0>, I8<6, 0, false>>(U8::MAX).raw(), 30);
-    assert_eq!(U8::<8, 0>::MAX.add::<I8<8, 0>, I16<10, 0, false>>(I8::MAX).raw(), 382);
-    assert_eq!(U8::<8, 0>::ZERO.add::<I8<8, 0>, I16<10, 0, false>>(I8::MIN).raw(), -128);
-    assert_eq!(U8::<8, 0>::MAX.sub::<I8<8, 0>, I16<10, 0, false>>(I8::MIN).raw(), 383);
-    assert_eq!(I8::<8, 0>::MIN.sub::<U8<8, 0>, I16<10, 0, false>>(U8::MAX).raw(), -383);
+    assert_eq!(U8::<8, 0>::MAX.add::<I8<8, 0, true>, I16<10, 0, false>>(I8::MAX).raw(), 382);
+    assert_eq!(U8::<8, 0>::ZERO.add::<I8<8, 0, true>, I16<10, 0, false>>(I8::MIN).raw(), -128);
+    assert_eq!(U8::<8, 0>::MAX.sub::<I8<8, 0, true>, I16<10, 0, false>>(I8::MIN).raw(), 383);
+    assert_eq!(I8::<8, 0, true>::MIN.sub::<U8<8, 0>, I16<10, 0, false>>(U8::MAX).raw(), -383);
     assert_eq!(U8::<8, 0>::MAX.neg::<I16<9, 0, false>>().raw(), -255);
-    assert_eq!(I8::<8, 0>::MIN.neg::<I16<9, 0, false>>().raw(), 128);
+    assert_eq!(I8::<8, 0, true>::MIN.neg::<I16<9, 0, false>>().raw(), 128);
 }

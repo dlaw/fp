@@ -3,11 +3,11 @@ use core::ops::{Shl, Shr};
 use super::*;
 
 macro_rules! shift_impl {
-    ($($I:ident: $i:ty, $U:ident: $u:ty, $MaxT:ty, $iw:literal, $uw:literal);* $(;)?) => {
+    ($($I:ident: $i:ty, $U:ident: $u:ty, $MaxT:tt);* $(;)?) => {
         $(
             #[doc = concat!(
                 "Shifts `", stringify!($U), "<B, S>` left by `N` bits (multiplying by `2^N`).\n\n",
-                "Requires `B <= ", $uw, "`, `S` & `N` in `-1024..=1087`, and `S - N` in `-256..=255`."
+                "Requires `B <= ", doc_w!($U), "`, `S` & `N` in `-1024..=1087`, and `S - N` in `-256..=255`."
             )]
             impl<const B: u32, const S: i32, const N: i32> Shl<Shift<N>> for $U<B, S>
             where
@@ -27,7 +27,7 @@ macro_rules! shift_impl {
 
             #[doc = concat!(
                 "Shifts `", stringify!($I), "<B, S, F>` left by `N` bits (multiplying by `2^N`).\n\n",
-                "Requires `B <= ", $iw, "`, `S` & `N` in `-1024..=1087`, and `S - N` in `-256..=255`."
+                "Requires `B <= ", doc_w!($I), "`, `S` & `N` in `-1024..=1087`, and `S - N` in `-256..=255`."
             )]
             impl<const B: u32, const S: i32, const F: bool, const N: i32> Shl<Shift<N>>
                 for $I<B, S, F>
@@ -48,7 +48,7 @@ macro_rules! shift_impl {
 
             #[doc = concat!(
                 "Shifts `", stringify!($U), "<B, S>` right by `N` bits (dividing by `2^N`).\n\n",
-                "Requires `B <= ", $uw, "`, `S` & `N` in `-1024..=1087`, and `S + N` in `-256..=255`."
+                "Requires `B <= ", doc_w!($U), "`, `S` & `N` in `-1024..=1087`, and `S + N` in `-256..=255`."
             )]
             impl<const B: u32, const S: i32, const N: i32> Shr<Shift<N>> for $U<B, S>
             where
@@ -68,7 +68,7 @@ macro_rules! shift_impl {
 
             #[doc = concat!(
                 "Shifts `", stringify!($I), "<B, S, F>` right by `N` bits (dividing by `2^N`).\n\n",
-                "Requires `B <= ", $iw, "`, `S` & `N` in `-1024..=1087`, and `S + N` in `-256..=255`."
+                "Requires `B <= ", doc_w!($I), "`, `S` & `N` in `-1024..=1087`, and `S + N` in `-256..=255`."
             )]
             impl<const B: u32, const S: i32, const F: bool, const N: i32> Shr<Shift<N>>
                 for $I<B, S, F>

@@ -2,11 +2,35 @@ use super::*;
 
 // Lossless integer <-> fixed-point `From` conversions guarded by exact typenum bounds.
 
+macro_rules! fp_to_int_req {
+    (@int_wider; $T:ident, $max:expr) => {
+        concat!("Requires `B <= ", doc_w!($T), "`, `S <= 0`, and `B - S <= ", $max, "`.")
+    };
+    (@$other:ident; $T:ident, $max:expr) => {
+        concat!("Requires `S <= 0` and `B - S <= ", $max, "`.")
+    };
+}
+
+macro_rules! int_to_fp_req {
+    (@same_width, u; $U0:ident, $U:ident) => {
+        concat!("Requires `B == ", doc_w!($U), "` and `S == 0`.")
+    };
+    (@fp_wider, u; $U0:ident, $U:ident) => {
+        concat!("Requires `S >= 0` and `", doc_w!($U0), " + S <= B <= ", doc_w!($U), "`.")
+    };
+    (@same_width, i; $I0:ident, $I:ident) => {
+        concat!("Requires `B == ", doc_w!($I), "`, `S == 0`, and `F = true`.")
+    };
+    (@fp_wider, i; $I0:ident, $I:ident) => {
+        concat!("Requires `S >= 0` and `", doc_w!($I0), " + S + !F <= B <= ", doc_w!($I), "`.")
+    };
+}
+
 macro_rules! from_int_pair {
-    (@fp_to_int $i:ty, $u:ty, $Wi:ty, $iw:literal, $uw:literal, $iwm1:literal, $I:ident, $U:ident, $Wf:ty, $ifw:literal, $ufw:literal) => {
+    (@fp_to_int @$rel:ident; $i:ty, $u:ty, $I0:ident, $U0:ident, $Wi:tt, $I:ident, $U:ident, $Wf:tt) => {
         #[doc = concat!(
             "Converts `", stringify!($U), "<B, S>` to `", stringify!($u), "`.\n\n",
-            "Requires `B <= ", $ufw, "`, `S <= 0`, and `B - S <= ", $uw, "`."
+            fp_to_int_req!(@$rel; $U, doc_w!($U0))
         )]
         impl<const B: u32, const S: i32> From<$U<B, S>> for $u
         where
@@ -23,7 +47,7 @@ macro_rules! from_int_pair {
 
         #[doc = concat!(
             "Converts `", stringify!($U), "<B, S>` to `", stringify!($i), "`.\n\n",
-            "Requires `B <= ", $ufw, "`, `S <= 0`, and `B - S <= ", $iwm1, "`."
+            fp_to_int_req!(@$rel; $U, doc_wm1!($I0))
         )]
         impl<const B: u32, const S: i32> From<$U<B, S>> for $i
         where
@@ -41,7 +65,7 @@ macro_rules! from_int_pair {
 
         #[doc = concat!(
             "Converts `", stringify!($I), "<B, S, F>` to `", stringify!($i), "`.\n\n",
-            "Requires `B <= ", $ifw, "`, `S <= 0`, and `B - S <= ", $iw, "`."
+            fp_to_int_req!(@$rel; $I, doc_w!($I0))
         )]
         impl<const B: u32, const S: i32, const F: bool> From<$I<B, S, F>> for $i
         where
@@ -57,10 +81,10 @@ macro_rules! from_int_pair {
         }
     };
 
-    (@int_to_fp_le $i:ty, $u:ty, $Wi:ty, $iw:literal, $uw:literal, $I:ident, $U:ident, $Wf:ty, $ifw:literal, $ufw:literal) => {
+    (@int_to_fp_le @$rel:ident; $i:ty, $u:ty, $I0:ident, $U0:ident, $Wi:tt, $I:ident, $U:ident, $Wf:tt) => {
         #[doc = concat!(
             "Converts `", stringify!($u), "` to `", stringify!($U), "<B, S>`.\n\n",
-            "Requires `S >= 0` and `", $uw, " + S <= B <= ", $ufw, "`."
+            int_to_fp_req!(@$rel, u; $U0, $U)
         )]
         impl<const B: u32, const S: i32> From<$u> for $U<B, S>
         where
@@ -78,7 +102,7 @@ macro_rules! from_int_pair {
 
         #[doc = concat!(
             "Converts `", stringify!($i), "` to `", stringify!($I), "<B, S, F>`.\n\n",
-            "Requires `S >= 0` and `", $iw, " + S + !F <= B <= ", $ifw, "`."
+            int_to_fp_req!(@$rel, i; $I0, $I)
         )]
         impl<const B: u32, const S: i32, const F: bool> From<$i> for $I<B, S, F>
         where
@@ -97,10 +121,10 @@ macro_rules! from_int_pair {
         }
     };
 
-    (@int_to_fp_lt $u:ty, $Wi:ty, $uwp1:literal, $I:ident, $Wf:ty, $ifw:literal) => {
+    (@int_to_fp_lt $u:ty, $U0:ident, $Wi:tt, $I:ident, $Wf:tt) => {
         #[doc = concat!(
             "Converts `", stringify!($u), "` to `", stringify!($I), "<B, S, F>`.\n\n",
-            "Requires `S >= 0` and `", $uwp1, " + S <= B <= ", $ifw, "`."
+            "Requires `S >= 0` and `", doc_wp1!($U0), " + S <= B <= ", doc_w!($I), "`."
         )]
         impl<const B: u32, const S: i32, const F: bool> From<$u> for $I<B, S, F>
         where
@@ -118,19 +142,19 @@ macro_rules! from_int_pair {
         }
     };
 
-    (@int_wider ($i:ty, $u:ty, $Wi:ty, $iw:literal, $uw:literal, $iwm1:literal, $uwp1:literal, $I:ident, $U:ident, $Wf:ty, $ifw:literal, $ufw:literal)) => {
-        from_int_pair!(@fp_to_int $i, $u, $Wi, $iw, $uw, $iwm1, $I, $U, $Wf, $ifw, $ufw);
+    (@int_wider ($i:ty, $u:ty, $I0:ident, $U0:ident, $Wi:tt, $I:ident, $U:ident, $Wf:tt)) => {
+        from_int_pair!(@fp_to_int @int_wider; $i, $u, $I0, $U0, $Wi, $I, $U, $Wf);
     };
 
-    (@same_width ($i:ty, $u:ty, $W:ty, $iw:literal, $uw:literal, $iwm1:literal, $uwp1:literal, $I:ident, $U:ident, $Wf:ty, $ifw:literal, $ufw:literal)) => {
-        from_int_pair!(@fp_to_int $i, $u, $W, $iw, $uw, $iwm1, $I, $U, $W, $ifw, $ufw);
-        from_int_pair!(@int_to_fp_le $i, $u, $W, $iw, $uw, $I, $U, $W, $ifw, $ufw);
+    (@same_width ($i:ty, $u:ty, $I0:ident, $U0:ident, $W:tt, $I:ident, $U:ident, $Wf:tt)) => {
+        from_int_pair!(@fp_to_int @same_width; $i, $u, $I0, $U0, $W, $I, $U, $W);
+        from_int_pair!(@int_to_fp_le @same_width; $i, $u, $I0, $U0, $W, $I, $U, $W);
     };
 
-    (@fp_wider ($i:ty, $u:ty, $Wi:ty, $iw:literal, $uw:literal, $iwm1:literal, $uwp1:literal, $I:ident, $U:ident, $Wf:ty, $ifw:literal, $ufw:literal)) => {
-        from_int_pair!(@fp_to_int $i, $u, $Wi, $iw, $uw, $iwm1, $I, $U, $Wf, $ifw, $ufw);
-        from_int_pair!(@int_to_fp_le $i, $u, $Wi, $iw, $uw, $I, $U, $Wf, $ifw, $ufw);
-        from_int_pair!(@int_to_fp_lt $u, $Wi, $uwp1, $I, $Wf, $ifw);
+    (@fp_wider ($i:ty, $u:ty, $I0:ident, $U0:ident, $Wi:tt, $I:ident, $U:ident, $Wf:tt)) => {
+        from_int_pair!(@fp_to_int @fp_wider; $i, $u, $I0, $U0, $Wi, $I, $U, $Wf);
+        from_int_pair!(@int_to_fp_le @fp_wider; $i, $u, $I0, $U0, $Wi, $I, $U, $Wf);
+        from_int_pair!(@int_to_fp_lt $u, $U0, $Wi, $I, $Wf);
     };
 }
 
@@ -146,12 +170,12 @@ macro_rules! for_int_fp_pairs {
     (@with_psize $cb:ident, $Psize:tt) => {
         for_int_fp_pairs!(
             @matrix $cb;
-            (i8, u8, I8, U8, P8, "8", "8", "7", "9"),
-            (i16, u16, I16, U16, P16, "16", "16", "15", "17"),
-            (i32, u32, I32, U32, P32, "32", "32", "31", "33"),
-            (i64, u64, I64, U64, P64, "64", "64", "63", "65"),
-            (i128, u128, I128, U128, P128, "128", "128", "127", "129"),
-            (isize, usize, Isize, Usize, $Psize, "isize::BITS", "usize::BITS", "isize::BITS - 1", "usize::BITS + 1"),
+            (i8, u8, I8, U8, P8),
+            (i16, u16, I16, U16, P16),
+            (i32, u32, I32, U32, P32),
+            (i64, u64, I64, U64, P64),
+            (i128, u128, I128, U128, P128),
+            (isize, usize, Isize, Usize, $Psize),
         );
     };
     (@matrix $cb:ident; $($p:tt),* $(,)?) => {
@@ -163,8 +187,8 @@ macro_rules! for_int_fp_pairs {
     (@inner $cb:ident; $lhs:tt, [$($rhs:tt),*]) => {
         $( for_int_fp_pairs!(@dispatch $cb; $lhs, $rhs); )*
     };
-    (@dispatch $cb:ident; ($i:ty, $u:ty, $I0:ident, $U0:ident, $Wi:tt, $($iw:literal),*), ($i1:ty, $u1:ty, $I:ident, $U:ident, $Wf:tt, $ifw:literal, $ufw:literal, $ifwm1:literal, $ufwp1:literal)) => {
-        for_int_fp_pairs!(@cmp $cb; $Wi, $Wf; ($i, $u, $Wi, $($iw),*, $I, $U, $Wf, $ifw, $ufw));
+    (@dispatch $cb:ident; ($i:ty, $u:ty, $I0:ident, $U0:ident, $Wi:tt), ($i1:ty, $u1:ty, $I:ident, $U:ident, $Wf:tt)) => {
+        for_int_fp_pairs!(@cmp $cb; $Wi, $Wf; ($i, $u, $I0, $U0, $Wi, $I, $U, $Wf));
     };
     (@cmp $cb:ident; P8, P8; $args:tt)     => { $cb!(@same_width $args); };
     (@cmp $cb:ident; P16, P16; $args:tt)   => { $cb!(@same_width $args); };

@@ -14,9 +14,9 @@ where
 fn mul_limits() {
     use fp::*;
 
-    validate_mul::<I32<4, 0>, I32<5, 0>, I32<9, 0, false>>();
-    validate_mul::<I32<4, 0>, U32<5, 0>, I32<9, 0, false>>();
-    validate_mul::<U32<4, 0>, I32<5, 0>, I32<9, 0, false>>();
+    validate_mul::<I32<4, 0, true>, I32<5, 0, true>, I32<9, 0, false>>();
+    validate_mul::<I32<4, 0, true>, U32<5, 0>, I32<9, 0, false>>();
+    validate_mul::<U32<4, 0>, I32<5, 0, true>, I32<9, 0, false>>();
     validate_mul::<U32<4, 0>, U32<5, 0>, U32<9, 0>>();
 
     // FULL = false saves 1 bit on signed * signed
@@ -36,38 +36,38 @@ fn div_limits() {
     use fp::*;
 
     // I / U with MSB-set unsigned divisors and MIN / 1
-    assert_eq!(I8::<8, 3>::MIN.div::<U8<8, 1>, I8<8, 2>>(U8::new(1).unwrap()).raw(), i8::MIN);
+    assert_eq!(I8::<8, 3, true>::MIN.div::<U8<8, 1>, I8<8, 2, true>>(U8::new(1).unwrap()).raw(), i8::MIN);
     assert_eq!(I8::<8, 3, false>::MIN.div::<U8<8, 1>, I8<8, 2, false>>(U8::new(1).unwrap()).raw(), -127);
-    assert_eq!(I8::<8, 0>::MIN.div::<U8<8, 0>, I8<8, 0>>(U8::new(128).unwrap()).raw(), -1);
-    assert_eq!(I8::<8, 0>::MIN.div::<U8<8, 0>, I8<8, 0>>(U8::new(129).unwrap()).raw(), 0);
-    assert_eq!(I8::<8, 0>::MIN.div::<U8<8, 0>, I8<8, 0>>(U8::new(255).unwrap()).raw(), 0);
+    assert_eq!(I8::<8, 0, true>::MIN.div::<U8<8, 0>, I8<8, 0, true>>(U8::new(128).unwrap()).raw(), -1);
+    assert_eq!(I8::<8, 0, true>::MIN.div::<U8<8, 0>, I8<8, 0, true>>(U8::new(129).unwrap()).raw(), 0);
+    assert_eq!(I8::<8, 0, true>::MIN.div::<U8<8, 0>, I8<8, 0, true>>(U8::new(255).unwrap()).raw(), 0);
     assert_eq!(I8::<7, 0>::new(60).unwrap().div::<U8<8, 0>, I8<7, 0>>(U8::new(200).unwrap()).raw(), 0);
     assert_eq!(I8::<7, 0>::new(-60).unwrap().div::<U8<8, 0>, I8<7, 0>>(U8::new(200).unwrap()).raw(), 0);
-    assert_eq!(I128::<128, 0>::MIN.div::<U128<128, 0>, I128<128, 0>>(U128::new(1).unwrap()).raw(), i128::MIN);
-    assert_eq!(I128::<128, 0>::MIN.div::<U128<128, 0>, I128<128, 0>>(U128::new(1 << 127).unwrap()).raw(), -1);
-    assert_eq!(I128::<128, 0>::MIN.div::<U128<128, 0>, I128<128, 0>>(U128::MAX).raw(), 0);
+    assert_eq!(I128::<128, 0, true>::MIN.div::<U128<128, 0>, I128<128, 0, true>>(U128::new(1).unwrap()).raw(), i128::MIN);
+    assert_eq!(I128::<128, 0, true>::MIN.div::<U128<128, 0>, I128<128, 0, true>>(U128::new(1 << 127).unwrap()).raw(), -1);
+    assert_eq!(I128::<128, 0, true>::MIN.div::<U128<128, 0>, I128<128, 0, true>>(U128::MAX).raw(), 0);
 
     // I / U with narrow unsigned divisors (BITS < Output::Raw::BITS fast path)
-    assert_eq!(I8::<8, 3>::MIN.div::<U8<7, 1>, I8<8, 2>>(U8::new(1).unwrap()).raw(), i8::MIN);
-    assert_eq!(I8::<8, 0>::MIN.div::<U8<7, 0>, I8<8, 0>>(U8::MAX).raw(), -1);
-    assert_eq!(I8::<8, 0>::MAX.div::<U8<7, 0>, I8<8, 0>>(U8::MAX).raw(), 1);
-    assert_eq!(I128::<128, 0>::MIN.div::<U128<127, 0>, I128<128, 0>>(U128::new(1).unwrap()).raw(), i128::MIN);
-    assert_eq!(I128::<128, 0>::MIN.div::<U128<127, 0>, I128<128, 0>>(U128::MAX).raw(), -1);
+    assert_eq!(I8::<8, 3, true>::MIN.div::<U8<7, 1>, I8<8, 2, true>>(U8::new(1).unwrap()).raw(), i8::MIN);
+    assert_eq!(I8::<8, 0, true>::MIN.div::<U8<7, 0>, I8<8, 0, true>>(U8::MAX).raw(), -1);
+    assert_eq!(I8::<8, 0, true>::MAX.div::<U8<7, 0>, I8<8, 0, true>>(U8::MAX).raw(), 1);
+    assert_eq!(I128::<128, 0, true>::MIN.div::<U128<127, 0>, I128<128, 0, true>>(U128::new(1).unwrap()).raw(), i128::MIN);
+    assert_eq!(I128::<128, 0, true>::MIN.div::<U128<127, 0>, I128<128, 0, true>>(U128::MAX).raw(), -1);
 
     // Mixed raw widths (including divisors wider than Output::Raw and U / U -> I)
     assert_eq!(U8::<8, 0>::new(200).unwrap().div::<I8<8, 0>, I16<9, 0, false>>(I8::new(2).unwrap()).raw(), 100);
     assert_eq!(U8::<8, 0>::new(200).unwrap().div::<I8<8, 0>, I16<9, 0, false>>(I8::new(-2).unwrap()).raw(), -100);
-    assert_eq!(U8::<8, 0>::MAX.div::<I8<8, 0>, I16<9, 0, false>>(I8::MIN).raw(), -1);
+    assert_eq!(U8::<8, 0>::MAX.div::<I8<8, 0, true>, I16<9, 0, false>>(I8::MIN).raw(), -1);
     assert_eq!(U8::<8, 0>::MAX.div::<U32<32, 0>, U8<8, 0>>(U32::new(300).unwrap()).raw(), 0);
     assert_eq!(U8::<8, 0>::MAX.div::<U32<32, 0>, U8<8, 0>>(U32::new(5).unwrap()).raw(), 51);
-    assert_eq!(I8::<8, 0>::MIN.div::<U32<32, 0>, I8<8, 0>>(U32::new(128).unwrap()).raw(), -1);
-    assert_eq!(I8::<8, 0>::MIN.div::<U32<32, 0>, I8<8, 0>>(U32::new(129).unwrap()).raw(), 0);
-    assert_eq!(I8::<8, 0>::MIN.div::<I32<32, 0>, I16<9, 0, false>>(I32::new(-100_000).unwrap()).raw(), 0);
+    assert_eq!(I8::<8, 0, true>::MIN.div::<U32<32, 0>, I8<8, 0, true>>(U32::new(128).unwrap()).raw(), -1);
+    assert_eq!(I8::<8, 0, true>::MIN.div::<U32<32, 0>, I8<8, 0, true>>(U32::new(129).unwrap()).raw(), 0);
+    assert_eq!(I8::<8, 0, true>::MIN.div::<I32<32, 0>, I16<9, 0, false>>(I32::new(-100_000).unwrap()).raw(), 0);
     assert_eq!(U8::<7, 0>::MAX.div::<U8<4, 0>, I8<8, 0, false>>(U8::new(2).unwrap()).raw(), 63);
 
     // U / I, I / I, U / U boundary quotients (and zero-growth I<B, false> / I)
     assert_eq!(U8::<7, 2>::MAX.div::<I8<8, 5>, I8<8, -3, false>>(I8::new(-1).unwrap()).raw(), -127);
-    assert_eq!(I8::<7, 0>::MIN.div::<I8<8, 0>, I8<8, 0, false>>(I8::new(-1).unwrap()).raw(), 64);
+    assert_eq!(I8::<7, 0, true>::MIN.div::<I8<8, 0>, I8<8, 0, false>>(I8::new(-1).unwrap()).raw(), 64);
     assert_eq!(I8::<8, 0, false>::MIN.div::<I8<8, 0>, I8<8, 0, false>>(I8::new(-1).unwrap()).raw(), 127);
     assert_eq!(I128::<128, 0, false>::MIN.div::<I128<128, 0>, I128<128, 0, false>>(I128::new(-1).unwrap()).raw(), i128::MAX);
     assert_eq!(U8::<8, 0>::MAX.div::<U8<8, 0>, U8<8, 0>>(U8::new(1).unwrap()).raw(), u8::MAX);
